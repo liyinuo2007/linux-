@@ -10,11 +10,12 @@
 #include <grp.h>          
 #include <limits.h>       
 #include <sys/sysmacros.h> 
-#include <getopt.h>          
+#include <getopt.h>     
+#include <sys/ioctl.h>     
 
 
 #define SIX_MONTHS (31556952 / 2)  
-enum sort_key { SORT_NAME, SORT_TIME };  // SORT_TIME 对应 -t
+enum sort_key { SORT_NAME, SORT_TIME }; 
 
 struct ls_options {  
     int all;          // -a
@@ -141,21 +142,64 @@ void mode_to_str(mode_t mode, char *buf) {
 // ESC 写成 \033（八进制），参数用分号分隔：
 #define COLOR_RESET "\033[0m"  // 复位码
 
-static const char *color_for_mode(mode_t mode) {  
-    if (S_ISDIR(mode))  
-        return "\033[01;34m";              // 目录：亮蓝
-    if (S_ISLNK(mode))  
-        return "\033[01;36m";              // 符号链接：亮青
-    if (S_ISFIFO(mode))  
-        return "\033[33m";                 // 命名管道：黄
-    if (S_ISSOCK(mode))  
-        return "\033[01;35m";              // 套接字：红
-    if (S_ISBLK(mode) || S_ISCHR(mode)) 
-        return "\033[01;33m";              // 设备文件：黄
-    if (S_ISREG(mode) && (mode & 0111))  
-        return "\033[01;32m";              // 可执行文件：绿
-    return "";                             // 普通文件：默认颜色
-}  
+static const char *color_for_mode(mode_t mode)
+{
+    if (S_ISDIR(mode))
+    {
+        if ((mode & S_ISVTX) && (mode & S_IWOTH))
+            return "\033[30;42m";   // sticky + 其他人可写：黑字绿底
+        if (mode & S_IWOTH)
+            return "\033[34;42m";   // 其他人可写：蓝字绿底
+        if (mode & S_ISVTX)
+            return "\033[37;44m";   // sticky：白字蓝底
+        return "\033[01;34m";       // 普通目录：亮蓝
+    }
+
+    if (S_ISLNK(mode))
+        return "\033[01;36m";       // 符号链接：亮青
+    if (S_ISFIFO(mode))
+        return "\033[40;33m";       // 命名管道：黑底黄字
+    if (S_ISSOCK(mode))
+        return "\033[01;35m";       // 套接字：品红
+    if (S_ISBLK(mode) || S_ISCHR(mode))
+        return "\033[40;33;01m";    // 设备文件：黑底黄字加粗
+
+    if (S_ISREG(mode))
+    {
+        if (mode & S_ISUID)
+            return "\033[37;41m";   // setuid：白字红底
+        if (mode & S_ISGID)
+            return "\033[30;43m";   // setgid：黑字黄底
+        if (mode & 0111)
+            return "\033[01;32m";   // 可执行文件：亮绿
+    }
+
+    return "";                      // 普通文件：默认颜色
+}
+
+// 给一个条目选颜色：断链用红色，其余按 mode
+static const char *entry_color(const struct file_info *f,
+                               const char *base, int use_color)
+{
+    if (!use_color)
+        return "";
+
+    if (S_ISLNK(f->st.st_mode))
+    {
+        char path[PATH_MAX];
+        if (base != NULL)
+            snprintf(path, sizeof path, "%s/%s", base, f->name);
+        else
+            snprintf(path, sizeof path, "%s", f->name);
+
+        struct stat target;
+        if (stat(path, &target) != 0)
+            return "\033[40;31;01m";   // 断链：红
+        return "\033[01;36m";           // 正常链接：青
+    }
+
+    return color_for_mode(f->st.st_mode);
+}
 
 int compare_name(const void *a, const void *b) {  
     struct file_info *filesA = (struct file_info *)a; 
@@ -226,7 +270,7 @@ void do_print(struct file_info *files, int count, const struct ls_options *opt,
                     w.size, size_buf, 
                     time_buf);  
         }  
-        const char *color = use_color ? color_for_mode(st->st_mode) : ""; 
+        const char *color = use_color ? entry_color(&files[i], base, use_color) : ""; 
         if (color[0] != '\0') 
             printf("%s%s%s", color, files[i].name, COLOR_RESET);
         else  
@@ -258,6 +302,66 @@ void do_print(struct file_info *files, int count, const struct ls_options *opt,
         printf("\n");
     } 
 }  
+
+static void print_columns(struct file_info *files, int count,
+                          const struct ls_options *opt, const char *base)
+{
+    if (count <= 0)
+        return;
+
+
+    struct winsize ws;
+    int width = (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == 0 && ws.ws_col > 0)
+                ? ws.ws_col : 80;
+
+
+    int max = 0;
+    for (int i = 0; i < count; i++)
+    {
+        int len = (int)strlen(files[i].name);
+        if (len > max)
+            max = len;
+    }
+
+    int gap = 2;                   
+    int cols = (width + gap) / (max + gap);
+    if (cols < 1) cols = 1;
+    if (cols > count) cols = count;
+    int rows = (count + cols - 1) / cols;
+
+    int use_color = (opt->color == 1) ||
+                    (opt->color != 2 && isatty(STDOUT_FILENO));
+
+
+    for (int r = 0; r < rows; r++)
+    {
+        for (int c = 0; c < cols; c++)
+        {
+            int i = c * rows + r;
+            if (i >= count)
+                continue;
+
+            const char *color = entry_color(&files[i], base, use_color);
+            if (color[0] != '\0')
+                printf("%s%s%s", color, files[i].name, COLOR_RESET);
+            else
+                printf("%s", files[i].name);
+
+            int has_next = 0;
+            for (int cc = c + 1; cc < cols; cc++)
+                if (cc * rows + r < count)
+                    has_next = 1;
+
+            if (has_next)
+            {
+                int pad = (max - (int)strlen(files[i].name)) + gap;
+                for (int k = 0; k < pad; k++)
+                    putchar(' ');
+            }
+        }
+        putchar('\n');
+    }
+}
 
 int list_dir(const char *path, int depth, const struct ls_options *opt, 
                 int show_header, int blank_before) {
@@ -324,7 +428,10 @@ int list_dir(const char *path, int depth, const struct ls_options *opt,
         }  
         printf("total %lu\n", (total + 1) / 2); 
     } 
-    do_print(files, count, opt, path); 
+    if (!opt->long_fmt && !opt->inode && !opt->blocks && isatty(STDOUT_FILENO))
+    print_columns(files, count, opt, path);
+    else
+    do_print(files, count, opt, path);
     for (int i = 0; i < count; i++) {
         if (opt->recursive) {
             if (S_ISDIR(files[i].st.st_mode) 
@@ -407,7 +514,7 @@ int main(int argc, char *argv[]) {
     struct operand_list list = build_operand_list(argv, argc, optind, &opt);  
     if (list.items == NULL) {
         perror("calloc");  
-        return 1;  
+        return 1;   
     }  
     int header = (list.total > 1 || opt.recursive); 
     int printed = 0; 
