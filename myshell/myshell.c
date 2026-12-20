@@ -24,7 +24,10 @@ int read_command(char *line,int size)//读取一行命令，返回0表示读到�
     return 0;
 }
 
-int parse_command(char *line,char *argv[],int max_args);//把一行命令拆成argv，返回参数个数
+int parse_command(char *line,char *argv[],int max_args)//把一行命令拆成argv，返回参数个数
+{
+    
+}
 int is_exit_command(const char *line)//判断是不是exit
 {
     return strcmp(line,"exit")==0;
