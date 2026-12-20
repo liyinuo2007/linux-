@@ -26,7 +26,35 @@ int read_command(char *line,int size)//读取一行命令，返回0表示读到�
 
 int parse_command(char *line,char *argv[],int max_args)//把一行命令拆成argv，返回参数个数
 {
-    
+    int argc=0;
+    char *p=line;
+    while(*p!='\0')
+    {
+        while(*p==' '||*p=='\t')
+        {
+            p++;
+        }
+        if(*p=='\0')
+        {
+            break;
+        }
+        if(argc==max_args-1)
+        {
+            break;
+        }
+        argv[argc++]=p;
+        while(*p!='\0'&&*p!=' '&&*p!='\t')
+        {
+            p++;
+        }
+        if(*p!='\0')
+        {
+            *p='\0';
+            p++;
+        }
+    }
+    argv[argc]=NULL;
+    return argc;
 }
 int is_exit_command(const char *line)//判断是不是exit
 {
@@ -55,6 +83,7 @@ void execute_command(char *argv[])//执行命令
 int main()
 {
     char line[MAX_LINE];
+    char *argv[MAX_ARGS];
     while(1)
     {
         if(read_command(line,MAX_LINE)==-1)
@@ -70,7 +99,12 @@ int main()
             }
             else
             {
-                printf("Your input : %s\n",line);
+                int argc=parse_command(line,argv,MAX_ARGS);
+                if(argc==0)
+                {
+                    continue;
+                }
+                execute_command(argv);
             }
         }
     }
