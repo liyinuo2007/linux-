@@ -10,18 +10,18 @@
 - [x] 运行验证：输入 `exit` 能退出，按 Ctrl-D 也能退出
 
 ## 阶段二：解析与执行命令
-- [ ] 实现 `parse_command`：按空格和 Tab 拆分参数到 `argv[]`
-- [ ] `argv[]` 末尾放 `NULL`，限制参数个数不超过 `MAX_ARGS-1`
-- [ ] 处理多个连续空格和空行
-- [ ] 把解析结果交给 `execute_command` 执行
-- [ ] 验证：`ls`、`pwd`、`echo hello` 能正常运行
+- [x] 实现 `parse_command`：按空格和 Tab 拆分参数到 `argv[]`
+- [x] `argv[]` 末尾放 `NULL`，限制参数个数不超过 `MAX_ARGS-1`
+- [x] 处理多个连续空格和空行
+- [x] 把解析结果交给 `execute_command` 执行
+- [x] 验证：`ls`、`pwd`、`echo hello` 能正常运行
 
 ## 阶段三：错误处理
-- [ ] `execvp` 失败时输出 `command not found` 提示
-- [ ] 子进程失败用 `_exit(127)` 退出，不用 `exit`
-- [ ] 父进程检查 `waitpid` 的返回状态
-- [ ] 处理空命令、参数过多、超长输入
-- [ ] 验证：输入不存在的命令有提示，空行不崩溃
+- [x] `execvp` 失败时输出 `command not found` 提示
+- [x] 子进程失败用 `_exit(127)` 退出，不用 `exit`
+- [x] 父进程检查 `waitpid` 的返回状态
+- [x] 处理空命令、参数过多、超长输入
+- [x] 验证：输入不存在的命令有提示，空行不崩溃
 
 ## 阶段四：内置命令
 - [ ] 实现内置 `cd`：在父进程中调用 `chdir`
