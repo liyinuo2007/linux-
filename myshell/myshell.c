@@ -90,6 +90,55 @@ void execute_command(char *argv[])//执行命令
     }
 }
 
+int change_directory(char *pathname)
+{
+    char old_pwd[PATH_MAX],new_pwd[PATH_MAX];
+    if(getcwd(old_pwd,sizeof(old_pwd))==NULL)
+    {
+        perror("getpwd");
+        return -1;
+    }
+
+    const char*target;
+    if(pathname==NULL||strcmp(pathname,"~")==0)
+    {
+        target=getenv("HOME");
+        if(target==NULL)
+        {
+            fprintf(stderr,"cd: HOME not set\n");
+            return -1;
+        }
+    }
+    else if(strcmp(pathname,"~")==0)
+    {
+        target=getenv("OLDPWD");
+        if(target==NULL)
+        {
+            fprintf(stderr,"cd: OLDPWD not set\n");
+            return -1;
+        }
+    }
+    else
+    { 
+        target=pathname;     
+    }
+    
+    if(chdir(target)<0)
+    {
+        perror("cd");
+        return -1;
+    }
+
+    if(getcwd(new_pwd,sizeof(new_pwd))==NULL)
+    {
+        perror("getpwd");
+        return -1;
+    }
+
+    setenc("OLDPWD",old_pwd,1);
+    setenv("PWD",new_pwd,1);
+    return 0;
+}
 
 int main()
 {

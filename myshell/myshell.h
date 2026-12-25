@@ -10,6 +10,7 @@
 
 #define MAX_LINE 1024
 #define MAX_ARGS 64
+#define PATH_MAX 4096
 
 void remove_newline(char *line);
 int read_command(char *line,int size);
