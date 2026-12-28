@@ -17,4 +17,5 @@ int read_command(char *line,int size);
 int parse_command(char *line,char *argv[],int max_args);
 int is_exit_command(const char *line);
 void execute_command(char *argv[]);
+int change_directory(char *pathname);
 #endif

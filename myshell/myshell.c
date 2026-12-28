@@ -109,7 +109,7 @@ int change_directory(char *pathname)
             return -1;
         }
     }
-    else if(strcmp(pathname,"~")==0)
+    else if(strcmp(pathname,"-")==0)
     {
         target=getenv("OLDPWD");
         if(target==NULL)
@@ -135,7 +135,7 @@ int change_directory(char *pathname)
         return -1;
     }
 
-    setenc("OLDPWD",old_pwd,1);
+    setenv("OLDPWD",old_pwd,1);
     setenv("PWD",new_pwd,1);
     return 0;
 }
@@ -162,6 +162,11 @@ int main()
                 int argc=parse_command(line,argv,MAX_ARGS);
                 if(argc==0)
                 {
+                    continue;
+                }
+                if(strcmp(argv[0],"cd")==0)
+                {
+                    change_directory(argv[1]);
                     continue;
                 }
                 execute_command(argv);
