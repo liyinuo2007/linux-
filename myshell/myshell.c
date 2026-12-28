@@ -95,7 +95,7 @@ int change_directory(char *pathname)
     char old_pwd[PATH_MAX],new_pwd[PATH_MAX];
     if(getcwd(old_pwd,sizeof(old_pwd))==NULL)
     {
-        perror("getpwd");
+        perror("getcwd");
         return -1;
     }
 
@@ -131,7 +131,7 @@ int change_directory(char *pathname)
 
     if(getcwd(new_pwd,sizeof(new_pwd))==NULL)
     {
-        perror("getpwd");
+        perror("getcwd");
         return -1;
     }
 
@@ -166,7 +166,14 @@ int main()
                 }
                 if(strcmp(argv[0],"cd")==0)
                 {
-                    change_directory(argv[1]);
+                    if(argc>2)
+                    {
+                        fprintf(stderr,"cd: too many arguments\n");
+                    }
+                    else
+                    {
+                        change_directory(argc==2?argv[1]:NULL);
+                    }
                     continue;
                 }
                 execute_command(argv);
