@@ -3,32 +3,32 @@
 void remove_newline(char *line)//去掉换行符
 {
     int len=strlen(line);
-    if(len>0)
+    if(len>0) // 空字符串就不用看了
     {
-        if(line[len-1]=='\n')
+        if(line[len-1]=='\n') // 最后一个字符是回车
         {
-            line[len-1]='\0';
+            line[len-1]='\0'; // 改成结束符，等于删掉它
         }
     }
 }
 int read_command(char *line,int size)//读取一行命令，返回0表示读到，-1表示输入结束
 {
-    printf("myshell>");
-    fflush(stdout);
+    printf("myshell>"); // 打印提示符
+    fflush(stdout); // 马上显示出来
 
-    if(fgets(line,size,stdin)==NULL)
+    if(fgets(line,size,stdin)==NULL) // 按 Ctrl-D 时读到结尾
     {
         return -1;
     }
-    if(strchr(line,'\n')==NULL)
+    if(strchr(line,'\n')==NULL) // 没读到回车，说明这行太长
     {
         int c;
         while((c=getchar())!='\n'&&c!=EOF)
         {
-            ;//丢掉超长行剩余部分
+            ;// 把剩下的字符读完丢掉
         }
     }
-    remove_newline(line);
+    remove_newline(line); // 去掉行尾的回车
     return 0;
 }
 
@@ -38,53 +38,55 @@ int parse_command(char *line,char *argv[],int max_args)//把一行命令拆成ar
     char *p=line;
     while(*p!='\0')
     {
-        while(*p==' '||*p=='\t')
+        while(*p==' '||*p=='\t') // 跳过空格和 Tab
         {
             p++;
         }
-        if(*p=='\0')
+        if(*p=='\0') // 到结尾了
         {
             break;
         }
-        if(argc==max_args-1)
+        if(argc==max_args-1) // 参数快满了，留一个位置放 NULL
         {
             break;
         }
-        argv[argc++]=p;
-        while(*p!='\0'&&*p!=' '&&*p!='\t')
+        argv[argc++]=p; // 记住这个参数从哪开始
+        while(*p!='\0'&&*p!=' '&&*p!='\t') // 找到参数结尾
         {
             p++;
         }
-        if(*p!='\0')
+        if(*p!='\0') // 不是结尾，说明碰到了空格或 Tab
         {
-            *p='\0';
-            p++;
+            *p='\0'; // 把分隔符改成结束符，切开参数
+            p++; // 去下一个字符
         }
     }
-    argv[argc]=NULL;
+    argv[argc]=NULL; // 最后放 NULL，execvp 要用
     return argc;
 }
 int is_exit_command(const char *line)//判断是不是exit
 {
-    return strcmp(line,"exit")==0;
+    return strcmp(line,"exit")==0; // 相等返回 0，所以 ==0 才是真
 }
 void execute_command(char *argv[])//执行命令
 {
     pid_t pid;
     int status;
-    pid=fork();
-    if(pid<0)
+    pid=fork(); // 创建子进程
+    if(pid<0) // 创建失败
     {
         perror("fork");
         return;
     }
-    if(pid==0)
+    if(pid==0) // pid 是 0，说明在子进程里
     {
-        execvp(argv[0],argv);
+        execvp(argv[0],argv); // 运行命令
+        // 只有运行失败才会走到下面
         fprintf(stderr,"%s: command not found\n",argv[0]);
-        _exit(127);
+        _exit(127); // 直接结束子进程
     }
-    if(waitpid(pid,&status,0)==-1)//父进程等待子进程结束
+    // 父进程在这里等子进程结束
+    if(waitpid(pid,&status,0)==-1)
     {
         perror("waitpid");
     }
@@ -93,14 +95,14 @@ void execute_command(char *argv[])//执行命令
 int change_directory(char *pathname)
 {
     char old_pwd[PATH_MAX],new_pwd[PATH_MAX];
-    if(getcwd(old_pwd,sizeof(old_pwd))==NULL)
+    if(getcwd(old_pwd,sizeof(old_pwd))==NULL) // 先记下现在在哪
     {
         perror("getcwd");
         return -1;
     }
 
     const char*target;
-    if(pathname==NULL||strcmp(pathname,"~")==0)
+    if(pathname==NULL||strcmp(pathname,"~")==0) // 没参数或 ~：回家目录
     {
         target=getenv("HOME");
         if(target==NULL)
@@ -109,7 +111,7 @@ int change_directory(char *pathname)
             return -1;
         }
     }
-    else if(strcmp(pathname,"-")==0)
+    else if(strcmp(pathname,"-")==0) // cd -：回上一个目录
     {
         target=getenv("OLDPWD");
         if(target==NULL)
@@ -118,25 +120,25 @@ int change_directory(char *pathname)
             return -1;
         }
     }
-    else
+    else // 其他情况：去指定的目录
     { 
         target=pathname;     
     }
     
-    if(chdir(target)<0)
+    if(chdir(target)<0) // 切换目录，失败就报错
     {
         perror("cd");
         return -1;
     }
 
-    if(getcwd(new_pwd,sizeof(new_pwd))==NULL)
+    if(getcwd(new_pwd,sizeof(new_pwd))==NULL) // 切完再取一次新目录
     {
         perror("getcwd");
         return -1;
     }
 
-    setenv("OLDPWD",old_pwd,1);
-    setenv("PWD",new_pwd,1);
+    setenv("OLDPWD",old_pwd,1); // 记住旧目录，给 cd - 用
+    setenv("PWD",new_pwd,1); // 记住新目录
     return 0;
 }
 
@@ -144,39 +146,39 @@ int main()
 {
     char line[MAX_LINE];
     char *argv[MAX_ARGS];
-    while(1)
+    while(1) // 一直循环读命令
     {
-        if(read_command(line,MAX_LINE)==-1)
+        if(read_command(line,MAX_LINE)==-1) // Ctrl-D 结束输入
         {
             printf("\n");
             break;
         }
         else
         {
-            if(is_exit_command(line))
+            if(is_exit_command(line)) // 输入 exit 就退出
             {
                 break;
             }
             else
             {
-                int argc=parse_command(line,argv,MAX_ARGS);
-                if(argc==0)
+                int argc=parse_command(line,argv,MAX_ARGS); // 把一行拆成参数
+                if(argc==0) // 空行，什么都不做
                 {
                     continue;
                 }
-                if(strcmp(argv[0],"cd")==0)
+                if(strcmp(argv[0],"cd")==0) // cd 要自己处理
                 {
-                    if(argc>2)
+                    if(argc>2) // cd 只能带一个目录
                     {
                         fprintf(stderr,"cd: too many arguments\n");
                     }
                     else
                     {
-                        change_directory(argc==2?argv[1]:NULL);
+                        change_directory(argc==2?argv[1]:NULL); // 在父进程里切目录
                     }
                     continue;
                 }
-                execute_command(argv);
+                execute_command(argv); // 其他命令交给子进程执行
             }
         }
     }
