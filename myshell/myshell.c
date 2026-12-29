@@ -3,7 +3,7 @@
 void remove_newline(char *line)//去掉换行符
 {
     int len=strlen(line);
-    if(len>0) // 空字符串就不用看了
+    if(len>0) // 空字符串不用看
     {
         if(line[len-1]=='\n') // 最后一个字符是回车
         {
@@ -64,10 +64,7 @@ int parse_command(char *line,char *argv[],int max_args)//把一行命令拆成ar
     argv[argc]=NULL; // 最后放 NULL，execvp 要用
     return argc;
 }
-int is_exit_command(const char *line)//判断是不是exit
-{
-    return strcmp(line,"exit")==0; // 相等返回 0，所以 ==0 才是真
-}
+
 void execute_command(char *argv[])//执行命令
 {
     pid_t pid;
@@ -142,6 +139,38 @@ int change_directory(char *pathname)
     return 0;
 }
 
+int run_builtin(char *argv[],int argc)//判断是不是内置命令
+{
+    if(strcmp(argv[0],"cd")==0||strcmp(argv[0],"pwd")==0)
+    {
+                if(strcmp(argv[0],"cd")==0) // cd 要自己处理
+                {
+                    if(argc>2) // cd 只能带一个目录
+                    {
+                        fprintf(stderr,"cd: too many arguments\n");
+                    }
+                    else
+                    {
+                        change_directory(argc==2?argv[1]:NULL); // 在父进程里切目录
+                    }
+                }
+                if(strcmp(argv[0],"pwd")==0)
+                {
+                    char buf[PATH_MAX];
+                    if((getcwd(buf,sizeof(buf)))!=NULL)
+                    {
+                        printf("%s\n",buf);
+                    }
+                    else
+                    {
+                        perror("pwd");
+                    }
+                }
+                return 1;
+    }
+    return 0;
+}
+
 int main()
 {
     char line[MAX_LINE];
@@ -153,34 +182,25 @@ int main()
             printf("\n");
             break;
         }
-        else
+        int argc=parse_command(line,argv,MAX_ARGS);
+        if(argc==0)
         {
-            if(is_exit_command(line)) // 输入 exit 就退出
-            {
-                break;
-            }
-            else
-            {
-                int argc=parse_command(line,argv,MAX_ARGS); // 把一行拆成参数
-                if(argc==0) // 空行，什么都不做
-                {
-                    continue;
-                }
-                if(strcmp(argv[0],"cd")==0) // cd 要自己处理
-                {
-                    if(argc>2) // cd 只能带一个目录
-                    {
-                        fprintf(stderr,"cd: too many arguments\n");
-                    }
-                    else
-                    {
-                        change_directory(argc==2?argv[1]:NULL); // 在父进程里切目录
-                    }
-                    continue;
-                }
-                execute_command(argv); // 其他命令交给子进程执行
-            }
+            continue;
         }
+        if(strcmp(argv[0],"exit")==0)
+        {
+            if(argc>2)
+            {
+                fprintf(stderr,"exit: too many arguments\n");
+                continue;
+            }
+            return argc==2?atoi(argv[1]):0;
+        }
+        if(run_builtin(argv,argc))
+        {
+            continue;
+        }
+        execute_command(argv);
     }
     return 0;
 }
