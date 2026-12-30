@@ -7,6 +7,7 @@
 #include<unistd.h>
 #include<sys/wait.h>
 #include<sys/types.h>
+#include<fcntl.h>
 
 #define MAX_LINE 1024
 #define MAX_ARGS 64
@@ -17,5 +18,6 @@ int read_command(char *line,int size);
 int parse_command(char *line,char *argv[],int max_args);
 int run_builtin(char *argv[], int argc);
 void execute_command(char *argv[]);
+int parse_redirection(char *argv[],int argc,char **infile,char **outfile,int *append);
 int change_directory(char *pathname);
 #endif

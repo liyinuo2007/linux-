@@ -65,6 +65,43 @@ int parse_command(char *line,char *argv[],int max_args)//把一行命令拆成ar
     return argc;
 }
 
+int parse_redirection(char *argv[],int argc,char **infile,char **outfile,int *append)
+{
+    int i,j=0;
+    *infile=NULL;
+    *outfile=NULL;
+    *append=0;
+    for(i=0;i<argc;i++)
+    {
+        if(strcmp(argv[i],"<")==0||
+        strcmp(argv[i],">")==0||
+        strcmp(argv[i],">>")==0)
+        {
+            if(i+1>=argc)
+            {
+                fprintf(stderr,"myshell: missing filename\n");
+                return -1;
+            }
+            if(strcmp(argv[i],"<")==0)
+            {
+                *infile=argv[i+1];
+            }
+            else
+            {
+                *outfile=argv[i+1];
+                *append=(strcmp(argv[i],">>")==0);
+            }
+            i++;
+        }
+        else
+        {
+            argv[j++]=argv[i];
+        }
+    }
+    argv[j]=NULL;
+    return j;
+}
+
 void execute_command(char *argv[])//执行命令
 {
     pid_t pid;
