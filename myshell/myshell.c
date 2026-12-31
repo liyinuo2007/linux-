@@ -102,7 +102,7 @@ int parse_redirection(char *argv[],int argc,char **infile,char **outfile,int *ap
     return j;
 }
 
-void execute_command(char *argv[])//执行命令
+void execute_command(char *argv[],char *infile,char *outfile,int append)//执行命令
 {
     pid_t pid;
     int status;
@@ -114,6 +114,29 @@ void execute_command(char *argv[])//执行命令
     }
     if(pid==0) // pid 是 0，说明在子进程里
     {
+        if(infile!=NULL)
+        {
+            int fd=open(infile,O_RDONLY);
+            if(fd==-1)
+            {
+                perror("open");
+                _exit(1);
+            }
+            dup2(fd,STDIN_FILENO);
+            close(fd);
+        }
+        if(outfile!=NULL)
+        {
+            int flags=O_WRONLY|O_CREAT|(append?O_APPEND:O_TRUNC);
+            int fd=open(outfile,flags,0666);
+            if(fd==-1)
+            {
+                perror("open");
+                _exit(1);
+            }
+            dup2(fd,STDOUT_FILENO);
+            close(fd);
+        }
         execvp(argv[0],argv); // 运行命令
         // 只有运行失败才会走到下面
         fprintf(stderr,"%s: command not found\n",argv[0]);
@@ -210,6 +233,9 @@ int run_builtin(char *argv[],int argc)//判断是不是内置命令
 
 int main()
 {
+    char *infile=NULL;
+    char *outfile=NULL;
+    int append=0;
     char line[MAX_LINE];
     char *argv[MAX_ARGS];
     while(1) // 一直循环读命令
@@ -233,11 +259,20 @@ int main()
             }
             return argc==2?atoi(argv[1]):0;
         }
+        argc=parse_redirection(argv,argc,&infile,&outfile,&append);
+        if(argc==-1)
+        {
+            continue;
+        }
+        if(argc==0)
+        {
+            continue;
+        }
         if(run_builtin(argv,argc))
         {
             continue;
         }
-        execute_command(argv);
+        execute_command(argv,infile,outfile,append);
     }
     return 0;
 }
